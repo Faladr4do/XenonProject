@@ -1,13 +1,17 @@
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.22)
+project(SDLGameEngine LANGUAGES CXX)
 
-project(XenonProject LANGUAGES C CXX)
-
-# ---------------------------------------------------------------------------
-# Global settings
-# ---------------------------------------------------------------------------
-set(CMAKE_CXX_STANDARD 17)
+# C++20, strictly (no compiler-specific extensions), everywhere in the project.
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+# find_package locates each library and creates an "imported target"
+# (SDL3::SDL3, box2d::box2d, ...) that carries its include folders and binaries.
+find_package(SDL3 3.4 CONFIG REQUIRED)   # 3.4+: SDL_LoadPNG
+find_package(box2d CONFIG REQUIRED)
+find_package(glad CONFIG REQUIRED)       # OpenGL function loader
+find_package(glm CONFIG REQUIRED)        # vector/matrix maths for OpenGL
 
 # Keep our target at the top of the Xcode / Visual Studio project tree
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
@@ -23,6 +27,20 @@ set(SDL_STATIC ON  CACHE BOOL "" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 set(SDL_TESTS OFF CACHE BOOL "" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+
+option(ENGINE_ENABLE_ASAN "Build with AddressSanitizer" OFF)
+
+if (ENGINE_ENABLE_ASAN)
+    if (MSVC)
+        # /RTC (on by default in Debug) is incompatible with /fsanitize=address.
+        string(REGEX REPLACE "/RTC[^ ]*" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+        add_compile_options(/fsanitize=address /Zi)
+        add_link_options(/INCREMENTAL:NO)
+    else()
+        add_compile_options(-fsanitize=address -fno-omit-frame-pointer)
+        add_link_options(-fsanitize=address)
+    endif()
+endif()
 
 FetchContent_Declare(
     SDL3
@@ -84,3 +102,4 @@ function(enable_warnings target)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 endfunction()
+
